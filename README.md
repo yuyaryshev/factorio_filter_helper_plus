@@ -1,25 +1,59 @@
 # Filter Helper Plus
 
-Filter Helper Plus adds a quick filter panel to Factorio 2.1. It builds on
-[Filter Helper](https://mods.factorio.com/mod/FilterHelper) by Momo and
-[the upstream contributors](https://github.com/MESLewis/FilterHelper).
+Open an inserter beside a chest or belt and pick a filter from the items
+it can see. Filter Helper Plus keeps the suggestions from
+[Filter Helper](https://mods.factorio.com/mod/FilterHelper) and adds two
+shortcuts for setting up several machines in a row.
 
-Left-click a suggestion to set a filter. Right-click to remove it. The panel
-keeps your ten most recent selections above the suggestions, even when you
-open another entity. Selecting the same signal again moves it to the front.
-Different item qualities count separately. Incompatible filters appear dimmed.
+## What's new in Plus
 
-**Set condition** copies the latest signal into the left side of the open
-entity's **Enable if** circuit condition. For example, selecting copper plate
-and pressing the button changes `iron plate > 100` to `copper plate > 100`.
-The comparison, right-hand value or signal, and enable checkbox stay as they
-were. The button appears after a selection on supported entities.
+1. **Recent signals.** Your last 10 distinct selections appear above the
+   suggestions, even when you open a different machine. Pick a signal again
+   to move it to the front. Each player has a separate history. Item qualities
+   count separately. A dimmed signal cannot be used as a filter on this machine.
+2. **Set condition.** Copy the most recent signal into the left side of the
+   open machine's **Enable if** circuit condition. The button preserves the
+   comparison, the number or second signal on the right, and the checkbox.
+   It appears after your first selection on machines with a supported condition.
 
-## Installation
+For example, if an inserter is set to `iron plate > 100`, select copper plate
+in the panel and click **Set condition**. The result is `copper plate > 100`.
+You can also copy a fluid selected on a pump into an inserter's condition.
 
-Disable the original Filter Helper before enabling this fork. Both mods use
-the same settings and GUI styles. The mod directory must be named
-`FilterHelperPlus` or `FilterHelperPlus_0.3.0` with `info.json` at its root.
+## Original Filter Helper features
+
+The panel suggests filters based on nearby inventories, belts, recipes and
+circuit signals. It works with inserters, splitters, loaders, pumps and
+supported containers. Left-click to set a filter and right-click to remove it.
+On requester and buffer chests, these clicks adjust requests.
+
+**Installation for Factorio 2.1.** Disable the original Filter Helper before
+enabling Plus. The two mods share settings and GUI styles.
+
+## Что добавлено в Plus
+
+1. **Недавние сигналы.** Над подсказками показаны 10 последних разных сигналов
+   игрока. История сохраняется при переходе к другому объекту. Повторный
+   выбор переносит сигнал в начало. Разные качества предмета учитываются
+   отдельно. Недоступные для этого фильтра сигналы затемнены.
+2. **Установить условие.** Кнопка подставляет последний выбранный сигнал
+   в левую часть условия «Включить, если» логической сети открытого объекта.
+   Например, `железная пластина > 100` станет `медная пластина > 100`.
+   Знак сравнения, число или второй сигнал и состояние флажка сохраняются.
+
+Как и в оригинале, левая кнопка мыши ставит фильтр, правая снимает.
+Перед включением Plus отключите оригинальный Filter Helper.
+
+## Credits and license
+
+This fork is based on [Filter Helper 0.2.31](https://mods.factorio.com/mod/FilterHelper)
+by Momo (portal owner Mudscape) and the
+[original contributors](https://github.com/MESLewis/FilterHelper).
+Plus changes by yuyaryshev. The original thumbnail was adapted with AI assistance
+to add the gold plus. The screenshots are from Factorio.
+
+[MIT license and copyright notices](https://github.com/yuyaryshev/factorio_filter_helper_plus/blob/main/LICENSE)
+are included in the download.
 
 ## Tests
 

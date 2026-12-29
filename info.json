@@ -1,8 +1,8 @@
 {
     "name": "FilterHelperPlus",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "title": "Filter Helper Plus",
-    "description": "Context-aware filter suggestions, ten recent signals and a shortcut to set the first signal of a circuit condition.",
+    "description": "Pick filters from nearby items and fluids, reuse your last 10 signals and copy the latest one into Enable if without changing the comparison or threshold. A fork of Filter Helper.",
     "author": "yuyaryshev, Momo and Filter Helper contributors",
     "homepage": "https://github.com/yuyaryshev/factorio_filter_helper_plus",
     "dependencies": ["base >= 2.1.0", "! FilterHelper"],
