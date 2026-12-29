@@ -1,9 +1,11 @@
 {
-    "name": "FilterHelper",
-    "version": "0.2.32",
-    "title": "Filter Helper",
-    "description": "Adds context aware quick select for filter inserters.",
-    "author": "Momo",
+    "name": "FilterHelperPlus",
+    "version": "0.3.0",
+    "title": "Filter Helper Plus",
+    "description": "Context-aware filter suggestions, ten recent signals and a shortcut to set the first signal of a circuit condition.",
+    "author": "yuyaryshev, Momo and Filter Helper contributors",
+    "homepage": "https://github.com/yuyaryshev/factorio_filter_helper_plus",
+    "dependencies": ["base >= 2.1.0", "! FilterHelper"],
     "factorio_version": "2.1",
     "package": {
         "git_publish_branch": "main",

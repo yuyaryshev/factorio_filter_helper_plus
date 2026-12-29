@@ -1,7 +1,9 @@
 ---------------------------------------------------------------------------------------------------
-Version: 0.2.32
-Date: ????
-  Changes:
+Version: 0.3.0
+Date: 2026-12-29
+  Features:
+    - Filter Helper Plus remembers the last ten distinct signals selected by each player.
+    - Set condition copies the latest signal to the first operand of the open entity's circuit condition.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.31
 Date: 2026-12-24

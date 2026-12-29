@@ -77,52 +77,102 @@ local function spoil_closure(items, exclude_inputs)
     return result
 end
 
-local function build_sprite_buttons(player_global, updater)
-    local button_table = player_global.elements.button_table
-    button_table.clear()
+local history_limit = 10
 
-    local items = spoil_closure(player_global.items)
-    local active_items = player_global.active_items
-
-    for item_id, item in pairs(items) do
-        local elem_type
-        local prototype_name
-        local item_value
-        if prototypes.item[item.name] then
-            elem_type = "item-with-quality"
-            prototype_name = "item"
-            item_value = item
-        elseif prototypes.fluid[item.name] then
-            elem_type = "fluid"
-            prototype_name = "fluid"
-            item_value = item.name
-        else
-            goto continue
+local function remember_signal(recent, signal)
+    for i, previous in ipairs(recent) do
+        if previous.type == signal.type and previous.name == signal.name and previous.quality == signal.quality then
+            table.remove(recent, i)
+            break
         end
-
-        local button = button_table.add {
-            type = "choose-elem-button",
-            elem_type = elem_type,
-            [elem_type] = item_value,
-            tags = {
-                action = active_items[item_id] and "fh_deselect_button" or "fh_select_button",
-                item = item,
-            },
-            tooltip = { "fh.button-tooltip", prototypes[prototype_name][item.name].localised_name, updater.button_description },
-            style = active_items[item_id] and "yellow_slot_button" or "slot_button",
-            mouse_button_filter = { "left", "right" },
-        }
-        button.locked = true
-
-        :: continue ::
     end
+    table.insert(recent, 1, signal)
+    recent[history_limit + 1] = nil
+end
+
+local function supports_condition(entity_type)
+    return entity_type == "inserter" or entity_type == "pump" or entity_type == "mining-drill"
+        or entity_type == "loader" or entity_type == "loader-1x1" or entity_type == "logistic-container"
+end
+
+local function set_condition(entity, signal)
+    if not signal or not supports_condition(fh_util.get_effective_type(entity)) then
+        return false
+    end
+    local behavior = entity.get_or_create_control_behavior()
+    if not behavior then
+        return false
+    end
+    local condition = behavior.circuit_condition or {}
+    condition.first_signal = signal
+    behavior.circuit_condition = condition
+    return true
+end
+
+local function can_filter(entity_type, signal)
+    if entity_type == "pump" then
+        return signal.type == "fluid"
+    elseif entity_type == "mining-drill" then
+        local resource = prototypes.entity[signal.name]
+        return resource ~= nil and resource.type == "resource" and signal.quality == "normal"
+    end
+    return signal.type == "item"
+end
+
+local function add_signal_button(parent, signal, active_items, description, entity_type)
+    local item = fh_util.canonize_item(signal)
+    local compatible = can_filter(entity_type, signal)
+    local active = compatible and active_items[fh_util.make_item_id(item.name, item.quality)]
+    local elem_type = signal.type == "fluid" and "fluid" or "item-with-quality"
+    local prototype = prototypes[signal.type][item.name]
+    local button = parent.add {
+        type = "choose-elem-button",
+        elem_type = elem_type,
+        [elem_type] = signal.type == "fluid" and item.name or item,
+        tags = { action = "fh_filter", signal = signal },
+        tooltip = compatible and { "fh.button-tooltip", prototype.localised_name, description } or { "fh.incompatible" },
+        style = active and "yellow_slot_button" or "slot_button",
+        mouse_button_filter = { "left", "right" },
+    }
+    button.locked = true
+    button.enabled = compatible
+end
+
+local function build_sprite_buttons(player_global, updater)
+    local elements = player_global.elements
+    local entity_type = fh_util.get_effective_type(player_global.entity)
+    local recent = player_global.recent
+    local latest = recent[1]
+    elements.recent_frame.visible = latest ~= nil
+    elements.recent_table.clear()
+    for _, signal in ipairs(recent) do
+        add_signal_button(elements.recent_table, signal, player_global.active_items, updater.button_description, entity_type)
+    end
+    elements.set_condition.visible = latest ~= nil and supports_condition(entity_type)
+    if latest then
+        elements.set_condition.tooltip = { "fh.set-condition-tooltip", prototypes[latest.type][latest.name].localised_name }
+    end
+
+    elements.button_table.clear()
+    for _, item in pairs(spoil_closure(player_global.items)) do
+        local signal
+        if entity_type ~= "pump" and prototypes.item[item.name] then
+            signal = { type = "item", name = item.name, quality = item.quality }
+        elseif prototypes.fluid[item.name] then
+            signal = { type = "fluid", name = item.name }
+        end
+        if signal then
+            add_signal_button(elements.button_table, signal, player_global.active_items, updater.button_description, entity_type)
+        end
+    end
+    elements.content_frame.visible = #elements.button_table.children > 0
 end
 
 local buttons_per_column = 7 -- the maximum number of sprite-buttons per column in the gui
 local max_columns = 10       -- the maximum number of columns to use for the gui
 
 local function build_interface(player_global)
-    if player_global.elements.main_frame then
+    if player_global.elements.main_frame and player_global.elements.main_frame.valid then
         player_global.elements.main_frame.destroy()
     end
 
@@ -153,16 +203,24 @@ local function build_interface(player_global)
     local main_frame = player_global.player.gui.relative.add {
         type = "frame",
         name = "main_frame",
+        direction = "vertical",
         anchor = anchor,
         style = "fh_content_frame",
     }
-    -- limit the height of the relative gui to fit 10 buttons per column
-    -- if there are too many buttons, the scroll-pane allows them to be scrolled
-    -- to be visible
-    main_frame.style.maximal_height = buttons_per_column * 44
     main_frame.style.horizontally_stretchable = false
 
     player_global.elements.main_frame = main_frame
+
+    local recent_frame = main_frame.add { type = "flow", direction = "vertical", name = "recent_frame" }
+    recent_frame.add { type = "label", caption = { "fh.recent" }, style = "heading_2_label" }
+    player_global.elements.recent_frame = recent_frame
+    player_global.elements.recent_table = recent_frame.add {
+        type = "table", name = "recent_table", column_count = 5, style = "filter_slot_table",
+    }
+    player_global.elements.set_condition = recent_frame.add {
+        type = "button", name = "set_condition", caption = { "fh.set-condition" },
+        tags = { action = "fh_set_condition" }, mouse_button_filter = { "left" },
+    }
 
     ---@type LuaGuiElement
     local content_frame = main_frame.add {
@@ -171,6 +229,8 @@ local function build_interface(player_global)
         direction = "vertical",
     }
     content_frame.style.top_margin = 8
+    content_frame.style.maximal_height = buttons_per_column * 44
+    player_global.elements.content_frame = content_frame
 
     ---@type LuaGuiElement
     local button_frame = content_frame.add {
@@ -210,6 +270,7 @@ local function init_global(player)
     storage.players[player.index] = {
         player = player,
         elements = {},
+        recent = {}, ---@type SignalID[]
         items = {}, ---@type table<string, ItemWithQuality>
         active_items = {}, ---@type table<string, ItemWithQuality>
         entity = nil, ---@type LuaEntity?
@@ -580,7 +641,7 @@ function FilterHelper.add_items(entity, items)
     return items
 end
 
-local function update_ui(player_global, check_items)
+local function update_ui(player_global, check_items, refresh)
     if not player_global.entity or not player_global.entity.valid then
         return
     end
@@ -590,7 +651,7 @@ local function update_ui(player_global, check_items)
     end
 
     local interface_open = player_global.elements.main_frame and player_global.elements.main_frame.valid
-    local update_interface = false
+    local update_interface = refresh
 
     if check_items or interface_open then
         local old_active_items = player_global.active_items
@@ -609,7 +670,7 @@ local function update_ui(player_global, check_items)
             update_interface = true
         end
     end
-    if not interface_open and (next(player_global.items) or next(player_global.active_items)) then
+    if not interface_open and (next(player_global.items) or player_global.recent[1]) then
         update_interface = true
     end
 
@@ -626,6 +687,23 @@ script.on_init(function()
     storage.players = {}
     for _, player in pairs(game.players) do
         init_global(player)
+    end
+end)
+
+script.on_configuration_changed(function()
+    for _, state in pairs(storage.players) do
+        for i = #state.recent, 1, -1 do
+            local signal = state.recent[i]
+            if not prototypes[signal.type][signal.name] or (signal.quality and not prototypes.quality[signal.quality]) then
+                table.remove(state.recent, i)
+            end
+        end
+        if state.elements.main_frame and state.elements.main_frame.valid then
+            state.elements.main_frame.destroy()
+            state.items = {}
+            state.active_items = {}
+            update_ui(state, true)
+        end
     end
 end)
 
@@ -650,9 +728,10 @@ end)
 --EVENT on_gui_closed
 script.on_event(defines.events.on_gui_closed, function(event)
     local player_global = get_player_global(event.player_index)
-    if player_global.elements.main_frame then
+    if player_global.elements.main_frame and player_global.elements.main_frame.valid then
         player_global.elements.main_frame.destroy()
     end
+    player_global.elements = {}
     player_global.entity = nil
     player_global.items = {}
     player_global.active_items = {}
@@ -666,10 +745,16 @@ script.on_event(defines.events.on_gui_click, function(event)
     end
 
     local entity = player_global.entity
-    local clicked_item = event.element.tags.item
-    local action = event.element.tags.action
-
-    if entity and entity.valid and (action == "fh_select_button" or action == "fh_deselect_button") then
+    if not entity or not entity.valid or player_global.player.opened ~= entity
+        or not event.element.valid or event.element.get_mod() ~= script.mod_name then
+        return
+    end
+    local tags = event.element.tags
+    if tags.action == "fh_set_condition" then
+        if not set_condition(entity, player_global.recent[1]) then
+            player_global.player.create_local_flying_text { text = { "fh.condition-unavailable" }, create_at_cursor = true }
+        end
+    elseif tags.action == "fh_filter" and event.element.enabled then
         local updater = get_filter_updater(entity)
         if not updater then
             return
@@ -679,15 +764,21 @@ script.on_event(defines.events.on_gui_click, function(event)
             command = updater.add
         elseif event.button == defines.mouse_button_type.right then
             command = updater.remove
+        else
+            return
         end
 
+        local clicked_item = fh_util.canonize_item(tags.signal)
         local fail_message = command(clicked_item, { alt = event.alt, control = event.control, shift = event.shift })
+        local selected = not fail_message and event.button == defines.mouse_button_type.left
         if fail_message then
             -- Play fail sound if filter slots are full or empty
             entity.surface.play_sound { path = "utility/cannot_build", volume_modifier = 1.0 }
             player_global.player.create_local_flying_text { text = fail_message, create_at_cursor = true }
+        elseif selected then
+            remember_signal(player_global.recent, tags.signal)
         end
-        update_ui(player_global)
+        update_ui(player_global, false, selected)
     end
 end)
 
@@ -701,4 +792,3 @@ script.on_event(defines.events.on_tick, function(event)
 end)
 
 -- TODO options for what things are considered. Chests, transport lines, etc
--- TODO recently used section
